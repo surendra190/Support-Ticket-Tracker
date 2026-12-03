@@ -1,0 +1,118 @@
+name: Deploy Support Ticket Tracker to Azure
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "frontend/**"
+      - "backend/**"
+      - ".github/workflows/azure-deploy.yml"
+
+  workflow_dispatch:
+
+env:
+  RESOURCE_GROUP: rg-support-ticket
+  ACR_NAME: acrsupportticket
+
+  FRONTEND_APP: support-ticket-frontend
+  BACKEND_APP: support-ticket-api
+
+  FRONTEND_IMAGE: support-ticket-frontend
+  BACKEND_IMAGE: support-ticket-api
+
+  AZURE_REGION: centralindia
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Build and Deploy to Azure
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout repository
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. Authenticate with Azure using OIDC
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # 3. Login to Azure Container Registry
+      - name: Login to ACR
+        run: |
+          az acr login --name $ACR_NAME
+
+      # 4. Build frontend Docker image
+      - name: Build Frontend Image
+        run: |
+          docker build \
+            --build-arg VITE_API_BASE_URL=${{ vars.FRONTEND_API_URL }} \
+            -t $ACR_NAME.azurecr.io/$FRONTEND_IMAGE:${{ github.sha }} \
+            ./frontend
+
+      # 5. Build backend Docker image
+      - name: Build Backend Image
+        run: |
+          docker build \
+            -t $ACR_NAME.azurecr.io/$BACKEND_IMAGE:${{ github.sha }} \
+            -f backend/SupportTicket.Api/Dockerfile \
+            ./backend
+
+      # 6. Push frontend image
+      - name: Push Frontend Image
+        run: |
+          docker push \
+            $ACR_NAME.azurecr.io/$FRONTEND_IMAGE:${{ github.sha }}
+
+      # 7. Push backend image
+      - name: Push Backend Image
+        run: |
+          docker push \
+            $ACR_NAME.azurecr.io/$BACKEND_IMAGE:${{ github.sha }}
+
+      # 8. Deploy backend
+      - name: Deploy Backend to Azure
+        run: |
+          az containerapp update \
+            --name $BACKEND_APP \
+            --resource-group $RESOURCE_GROUP \
+            --image $ACR_NAME.azurecr.io/$BACKEND_IMAGE:${{ github.sha }}
+
+      # 9. Configure backend database connection
+      - name: Configure Backend Database
+        env:
+          DB_CONNECTION: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
+        run: |
+          az containerapp secret set \
+            --name $BACKEND_APP \
+            --resource-group $RESOURCE_GROUP \
+            --secrets sql-connection-string="$DB_CONNECTION"
+
+          az containerapp update \
+            --name $BACKEND_APP \
+            --resource-group $RESOURCE_GROUP \
+            --set-env-vars \
+              "ConnectionStrings__DefaultConnection=secretref:sql-connection-string" \
+              "ASPNETCORE_ENVIRONMENT=Production"
+
+      # 10. Deploy frontend
+      - name: Deploy Frontend to Azure
+        run: |
+          az containerapp update \
+            --name $FRONTEND_APP \
+            --resource-group $RESOURCE_GROUP \
+            --image $ACR_NAME.azurecr.io/$FRONTEND_IMAGE:${{ github.sha }}
+
+      # 11. Deployment completed
+      - name: Deployment Summary
+        run: |
+          echo "Frontend and Backend deployment completed."
+          echo "Commit: ${{ github.sha }}"

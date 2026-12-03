@@ -1,0 +1,51 @@
+name: Provision Azure SQL Database
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  RESOURCE_GROUP: rg-support-ticket
+  LOCATION: centralindia
+  SQL_SERVER_NAME: support-ticket-sql-demo
+  DATABASE_NAME: SupportTicketDb
+
+jobs:
+  provision-database:
+    name: Create Azure SQL Database
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Create SQL Server
+        env:
+          SQL_ADMIN: ${{ secrets.SQL_ADMIN_USER }}
+          SQL_PASSWORD: ${{ secrets.SQL_ADMIN_PASSWORD }}
+        run: |
+          az sql server create \
+            --name "$SQL_SERVER_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --location "$LOCATION" \
+            --admin-user "$SQL_ADMIN" \
+            --admin-password "$SQL_PASSWORD"
+
+      - name: Create SQL Database
+        run: |
+          az sql db create \
+            --resource-group "$RESOURCE_GROUP" \
+            --server "$SQL_SERVER_NAME" \
+            --name "$DATABASE_NAME" \
+            --edition Basic
+
+      - name: Database provisioning completed
+        run: |
+          echo "Azure SQL Server and database created."
