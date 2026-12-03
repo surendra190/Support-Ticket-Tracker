@@ -1,0 +1,71 @@
+
+# ==========================================
+# .NET / ASP.NET Core
+# ==========================================
+
+**/bin/
+**/obj/
+**/out/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# JetBrains Rider
+.idea/
+*.sln.iml
+
+# Test results and coverage
+**/TestResults/
+**/coverage/
+*.coverage
+*.coveragexml
+
+# Logs
+*.log
+logs/
+
+# ==========================================
+# Local configuration and secrets
+# ==========================================
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local ASP.NET configuration
+**/appsettings.Development.json
+**/appsettings.json
+
+# Certificates and private keys
+*.pfx
+*.p12
+*.key
+*.pem
+
+# ==========================================
+# Local databases and backups
+# ==========================================
+
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+
+# ==========================================
+# Temporary files
+# ==========================================
+
+*.tmp
+*.temp
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
