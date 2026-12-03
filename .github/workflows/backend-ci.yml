@@ -1,0 +1,35 @@
+name: Backend CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+
+  workflow_dispatch:
+
+jobs:
+  backend-build:
+    name: Build ASP.NET Core Backend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore backend/SupportTicket.Api/SupportTicket.Api.csproj
+
+      - name: Build backend
+        run: dotnet build backend/SupportTicket.Api/SupportTicket.Api.csproj --configuration Release
+
+      - name: Run backend tests
+        run: dotnet test --configuration Release
+        working-directory: backend

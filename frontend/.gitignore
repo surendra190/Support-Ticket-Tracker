@@ -76,3 +76,5 @@ desktop.ini
 *.temp
 *.swp
 *.swo
+
+#frontend workflow testing
